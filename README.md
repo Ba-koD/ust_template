@@ -10,7 +10,7 @@ URL shortener powered by GitHub Pages + GitHub Actions. No servers, no DB to run
   - Request reserved slug (issue template, fill `URL:` + `SLUG:`)
   - Request edit (issue template, fill `EDIT:` + `URL:`)
   - Request delete (issue template, fill `DELETE:`)
-- Approval: reserved/edit/delete requests require a maintainer to comment "Approved" (case-insensitive) or close the issue as "completed". Only users with `admin`, `write`, or `maintain` are accepted. Requests opened by a maintainer are auto-approved.
+- Approval: random/reserved/edit/delete requests require a maintainer to comment "Approved" (case-insensitive) or close the issue as "completed". Only users with `admin`, `write`, or `maintain` are accepted. Requests opened by a maintainer are auto-approved.
 - Metadata: `data/repo.json` and `data/domain.json` are auto-populated by workflows.
 
 ## Setup
@@ -21,13 +21,14 @@ URL shortener powered by GitHub Pages + GitHub Actions. No servers, no DB to run
    - Run the workflow with `custom_domain` input. The workflow will write both `CNAME` and `data/domain.json`.
 
 ## Create links (via Issues)
-### Random (auto-approved)
+### Random (requires approval)
 - Open the site (e.g., `https://short.example.com`) and click "New random shortlink issue", or open a new issue yourself.
 - In the issue body, include exactly one field:
   ```text
   URL: https://example.com/path
   ```
 - The workflow treats an issue as "random" if it has a `URL:` line and no `SLUG:` line.
+- If the requester is a maintainer, the link is created right away (auto-approved). Otherwise a maintainer comments `Approved` or closes the issue as **"Close as completed"**, so outsiders cannot publish links on your domain by themselves.
 - It generates a Base62 slug (6 chars, excluding easily-confused chars), appends the entry to `data/links.json`, commits to `pages`, and comments back the result as a clickable short URL:
   - `Created shortlink: https://your.domain/slug → https://example.com/path`
 - The issue is then closed.

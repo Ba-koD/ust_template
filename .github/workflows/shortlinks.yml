@@ -322,7 +322,33 @@ jobs:
 
             // ============ RANDOM ============
             if (type === 'random') {
-              if (mode !== 'request') return; // random links are only processed on open
+              async function createRandom(byUser, note) {
+                let finalSlug = generateSlug();
+                while (linksData.links.some(l => l.slug === finalSlug)) {
+                  finalSlug = generateSlug();
+                }
+                linksData.links.unshift({
+                  slug: finalSlug,
+                  url,
+                  reserved: false,
+                  createdAt: new Date().toISOString(),
+                  createdBy: byUser,
+                  issueNumber
+                });
+                writeJson(DATA_FILE, linksData);
+                await commitAndPush(`Add shortlink: ${finalSlug}`);
+                await comment(`${note}\n\nShort link: ${shortUrlOf(finalSlug)} \nTarget: ${url}`);
+                await closeIssue();
+              }
+
+              const alreadyDone = linksData.links.some(l => l.issueNumber === issueNumber);
+              if (mode === 'reject') {
+                if (alreadyDone) return; // already created earlier
+                await comment('❌ **Rejected**\n\nThe shortlink request has been rejected.');
+                return;
+              }
+              if (mode === 'approve' && !await verifyCloserAuthorized(alreadyDone)) return;
+              if (alreadyDone) return;
 
               const problem = urlProblem(url);
               if (problem) {
@@ -339,24 +365,24 @@ jobs:
                 return;
               }
 
-              let finalSlug = generateSlug();
-              while (linksData.links.some(l => l.slug === finalSlug)) {
-                finalSlug = generateSlug();
+              if (mode === 'approve') {
+                await createRandom(approver, `✅ **Approved** by @${approver}.`);
+                return;
               }
-
-              linksData.links.unshift({
-                slug: finalSlug,
-                url,
-                reserved: false,
-                createdAt: new Date().toISOString(),
-                createdBy: process.env.SENDER,
-                issueNumber
-              });
-              writeJson(DATA_FILE, linksData);
-              await commitAndPush(`Add shortlink: ${finalSlug}`);
-
-              await comment(`✨ **Created!**\n\nShort link: ${shortUrlOf(finalSlug)} \nTarget: ${url}`);
-              await closeIssue();
+              // Maintainer opened it -> auto-approve
+              if (await isAuthorized(process.env.ISSUE_AUTHOR)) {
+                await createRandom(process.env.ISSUE_AUTHOR, '✨ **Created!**');
+                return;
+              }
+              await comment([
+                `👋 Shortlink request detected for \`${url}\``,
+                '',
+                'To approve this link, a maintainer can:',
+                '- Comment **"Approved"**',
+                '- Or close this issue as **"Close as completed"**',
+                '',
+                'To reject, close as **"Close as not planned"**.'
+              ].join('\n'));
               return;
             }
 
